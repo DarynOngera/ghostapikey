@@ -1,0 +1,19 @@
+# Rust NIF build artifacts
+/ghost_api_key_nif/native/ghost_api_key_nif/target/
+
+# Compiled NIF shared libraries
+/ghost_api_key_nif/priv/native/
+
+# Erlang crash dumps
+erl_crash.dump
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

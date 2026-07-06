@@ -8,13 +8,13 @@ Based on the threat model described in `ghostapikey.pdf`.
 
 ## Approaches
 
-- **[key_vault_pure](./key_vault_pure)** — Pure Elixir.
+- **[ghost_api_key_pure](./ghost_api_key_pure)** — Pure Elixir.
   Uses `Process.flag(:sensitive, true)` + a closure to hide the key from
   `:sys.get_state`, Observer, and crash dumps. The plaintext key exists as an
   Elixir term inside the process heap, so it is **not** protected from
   source-code reading or debugger attachment.
 
-- **[key_vault_nif](./key_vault_nif)** — Rust NIF (rustler).
+- **[ghost_api_key_nif](./ghost_api_key_nif)** — Rust NIF (rustler).
   Decrypts the key inside a Rust NIF and stores it in a native heap buffer
   (`mlock` + `zeroize` on drop). The plaintext key never becomes an Erlang
   term and never crosses the NIF boundary. Protected from the same threats as
@@ -36,10 +36,10 @@ for production use. Known gaps include:
 
 ```bash
 # Pure Elixir
-cd key_vault_pure && mix test && mix run priv/demo_protection.exs
+cd ghost_api_key_pure && mix test && mix run priv/demo_protection.exs
 
 # NIF-backed (requires Rust)
-cd key_vault_nif && mix test && mix run priv/demo_protection.exs
+cd ghost_api_key_nif && mix test && mix run priv/demo_protection.exs
 ```
 
 Regenerate test keys (creates new random KEK + API key):
