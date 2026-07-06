@@ -13,4 +13,5 @@ hmac = "0.12"
 sha2 = "0.10"
 libc = "0.2"
 zeroize = { version = "1", features = ["zeroize_derive"] }
+log = "0.4"
 once_cell = "1"

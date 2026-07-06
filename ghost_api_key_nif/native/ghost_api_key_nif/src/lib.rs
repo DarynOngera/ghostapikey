@@ -5,7 +5,7 @@ use rustler::types::atom;
 use rustler::{Atom, NifResult};
 use sha2::Sha256;
 use std::alloc::{alloc, dealloc, Layout};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 unsafe impl Send for SecureBuf {}
 unsafe impl Sync for SecureBuf {}
@@ -16,18 +16,28 @@ struct SecureBuf {
     layout: Layout,
 }
 
+#[derive(Debug)]
+enum SecureBufError {
+    AllocFailed,
+    MlockFailed,
+}
+
 impl SecureBuf {
-    fn new(len: usize) -> Option<Self> {
-        let layout = Layout::from_size_align(len, 1).ok()?;
+    fn new(len: usize, require_mlock: bool) -> Result<Self, SecureBufError> {
+        let layout = Layout::from_size_align(len, 1).map_err(|_| SecureBufError::AllocFailed)?;
         let ptr = unsafe { alloc(layout) };
         if ptr.is_null() {
-            return None;
+            return Err(SecureBufError::AllocFailed);
         }
         let ret = unsafe { libc::mlock(ptr as *mut libc::c_void, len) };
         if ret != 0 {
-            eprintln!("mlock failed (non-fatal): errno={}", ret);
+            if require_mlock {
+                unsafe { dealloc(ptr, layout) };
+                return Err(SecureBufError::MlockFailed);
+            }
+            log::warn!("mlock failed (non-fatal): errno={}", ret);
         }
-        Some(SecureBuf { ptr, len, layout })
+        Ok(SecureBuf { ptr, len, layout })
     }
 
     fn as_slice(&self) -> &[u8] {
@@ -75,11 +85,13 @@ fn init_vault(
     nonce_hex: String,
     kek_hex: String,
     tag_hex: String,
+    require_mlock: bool,
 ) -> NifResult<Atom> {
-    let ct = hex_decode(&ciphertext_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?;
-    let n = hex_decode(&nonce_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?;
-    let k = hex_decode(&kek_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?;
-    let t = hex_decode(&tag_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?;
+    let ct =
+        Zeroizing::new(hex_decode(&ciphertext_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?);
+    let n = Zeroizing::new(hex_decode(&nonce_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?);
+    let k = Zeroizing::new(hex_decode(&kek_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?);
+    let t = Zeroizing::new(hex_decode(&tag_hex).map_err(|_| rustler::Error::Atom("bad_hex"))?);
 
     if n.len() != 12 {
         return Err(rustler::Error::Atom("invalid_nonce"));
@@ -93,12 +105,16 @@ fn init_vault(
     let mut ct_with_tag = ct;
     ct_with_tag.extend_from_slice(&t);
 
-    let plaintext = cipher
-        .decrypt(nonce_ref, ct_with_tag.as_ref())
-        .map_err(|_| rustler::Error::Atom("decryption_failed"))?;
+    let plaintext = Zeroizing::new(
+        cipher
+            .decrypt(nonce_ref, ct_with_tag.as_slice())
+            .map_err(|_| rustler::Error::Atom("decryption_failed"))?,
+    );
 
-    let mut buf =
-        SecureBuf::new(plaintext.len()).ok_or(rustler::Error::Atom("allocation_failed"))?;
+    let mut buf = SecureBuf::new(plaintext.len(), require_mlock).map_err(|e| match e {
+        SecureBufError::AllocFailed => rustler::Error::Atom("allocation_failed"),
+        SecureBufError::MlockFailed => rustler::Error::Atom("mlock_required_failed"),
+    })?;
 
     buf.as_mut_slice().copy_from_slice(&plaintext);
 

@@ -17,10 +17,20 @@ boundary.
 
 ## Limits
 
-- `mlock` may fail silently (non-fatal) if the OS does not permit it.
+- `mlock` behavior is controlled by the `require_mlock` config flag. When `true`
+  (default in production-like configs), an `mlock` failure is fatal. When `false`,
+  a warning is logged and the vault continues with unlocked memory.
 - A NIF panic crashes the entire BEAM VM.
 - `OnceCell` means the vault cannot be re-initialized (intentional for POC).
 - No process crash recovery — the key lives for the lifetime of the NIF module.
+
+## Production secrets
+
+The KEK and ciphertext in `config/config.exs` are test/demo values shipped with
+the repo. In a real deployment, these values are still embedded in the release
+artifact by design (no post-deploy secret injection), but you MUST generate a
+fresh KEK and ciphertext for each release using `priv/generate_test_key.exs` and
+NEVER reuse the checked-in demo values in production.
 
 ## Prerequisites
 

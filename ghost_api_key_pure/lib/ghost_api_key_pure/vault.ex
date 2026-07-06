@@ -18,6 +18,24 @@ defmodule GhostApiKeyPure.Vault do
   @doc """
   Runs `fun` with the plaintext API key. The key itself is never returned
   or logged — it is only passed as an argument to `fun`.
+
+  WARNING: The protection provided by `:sensitive` and the closure only
+  applies inside this Vault process. If `fun` hands the key off to another
+  process, the protection does not follow it.
+
+  DON'T do this:
+
+      GhostApiKeyPure.use_key(fn key ->
+        Task.async(fn ->
+          make_api_call(key)  # key is now in the Task's heap
+        end)
+      end)
+
+  DO this instead:
+
+      GhostApiKeyPure.use_key(fn key ->
+        make_api_call(key)  # stays inside the Vault process
+      end)
   """
   def use_key(fun) when is_function(fun, 1) do
     GenServer.call(__MODULE__, {:use_key, fun})

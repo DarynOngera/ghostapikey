@@ -18,6 +18,14 @@ to hide it from Observer, `:sys.get_state`, `dbg`, and crash dumps.
 - A debugger or core dump can recover it.
 - Does not protect against source-code reading.
 
+## Production secrets
+
+The KEK fragment and ciphertext in `config/config.exs` are test/demo values
+shipped with the repo. In a real deployment, these values are still embedded in
+the release artifact by design (no post-deploy secret injection), but you MUST
+generate a fresh KEK and ciphertext for each release using `priv/generate_test_key.exs`
+and NEVER reuse the checked-in demo values in production.
+
 ## Usage
 
 ```elixir

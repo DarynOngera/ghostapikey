@@ -5,7 +5,7 @@ defmodule GhostApiKeyNif.Native do
 
   def ping, do: :erlang.nif_error(:nif_not_loaded)
 
-  def init_vault(_ciphertext_hex, _nonce_hex, _kek_hex, _tag_hex) do
+  def init_vault(_ciphertext_hex, _nonce_hex, _kek_hex, _tag_hex, _require_mlock) do
     :erlang.nif_error(:nif_not_loaded)
   end
 
